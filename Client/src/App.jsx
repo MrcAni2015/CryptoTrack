@@ -1,4 +1,7 @@
 import React, { useState, useEffect } from "react";
+import PaperTrading from "./pages/PaperTrading";
+import RiskAnalysis from "./pages/RiskAnalysis";
+import PriceAlertNotifications from "./components/PriceAlertNotifications";
 import {
 	Routes,
 	Route,
@@ -13,6 +16,7 @@ import Dashboard from "./pages/Dashboard";
 import Login from "./pages/Login";
 import SignUp from "./pages/SignUp";
 import Watchlist from "./pages/Watchlist";
+import Alerts from "./pages/Alerts";
 import { AnimatePresence } from "motion/react";
 import { useAuth } from "./context/AuthContext";
 import { portfolioAPI, watchlistAPI } from "./services/api";
@@ -181,6 +185,7 @@ const App = () => {
 				toggleMenu={toggleMenu}
 				handleLogout={handleLogout}
 			/>
+			{isAuthenticated && <PriceAlertNotifications />}
 
 			<AnimatePresence>
 				{menu && <Menu handleLogout={handleLogout} />}
@@ -235,6 +240,42 @@ const App = () => {
 						)
 					}
 				/>
+				
+				<Route
+					path="/alerts"
+					element={
+						isAuthenticated ? (
+							<Alerts />
+						) : (
+							<Navigate to="/login" replace />
+						)
+					}
+				/>
+
+				<Route
+					path="/paper-trading"
+					element={
+						isAuthenticated ? (
+							<PaperTrading />
+						) : (
+							<Navigate to="/login" replace />
+						)
+					}
+				/>
+
+				<Route
+					path="/risk-analysis"
+					element={
+						isAuthenticated ? (
+							<RiskAnalysis portfolio={portfolio} />
+						) : (
+							<Navigate to="/login" replace />
+						)
+					}
+				/>
+
+  					
+					
 				<Route
 					path="/login"
 					element={

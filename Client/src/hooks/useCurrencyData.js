@@ -1,36 +1,54 @@
+
 import { useState, useEffect } from "react";
-import { FRANKFURTER_API } from "../constants";
+
+const CURRENCY_API =
+    "https://api.frankfurter.dev/v1/latest?base=USD";
 
 export default function useCurrencyData() {
-	const [currencyData, setCurrencyData] = useState([]);
-	const [loading, setLoading] = useState(false);
-	const [error, setError] = useState(null);
+    const [currencyData, setCurrencyData] = useState([]);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState(null);
 
-	useEffect(() => {
-		async function getCurrency() {
-			try {
-				setLoading(true);
-				setError(null);
-				const res = await fetch(FRANKFURTER_API);
+    useEffect(() => {
+        async function getCurrency() {
+            try {
+                setLoading(true);
+                setError(null);
 
-				const data = await res.json();
-				if (!res.ok) {
-					throw new Error("An Error Occured");
-				}
-				setCurrencyData(data);
-			} catch (err) {
-				setError(err);
-			} finally {
-				setLoading(false);
-			}
-		}
+                const res = await fetch(CURRENCY_API, {
+                    signal: AbortSignal.timeout(10000),
+                });
 
-		getCurrency();
-	}, []);
+                if (!res.ok) {
+                    throw new Error(
+                        "Unable to retrieve exchange rates."
+                    );
+                }
 
-	return {
-		currencyData,
-		loading,
-		error,
-	};
+                const data = await res.json();
+
+                if (!data.rates) {
+                    throw new Error(
+                        "Invalid exchange rate data."
+                    );
+                }
+
+                setCurrencyData(data);
+
+            } catch (err) {
+                console.error("Currency API error:", err);
+                setError(err);
+            } finally {
+                setLoading(false);
+            }
+        }
+
+        getCurrency();
+    }, []);
+
+    return {
+        currencyData,
+        loading,
+        error,
+    };
 }

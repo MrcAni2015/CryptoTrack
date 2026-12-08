@@ -1,39 +1,117 @@
+
 import { useState, useEffect } from "react";
+import api from "../services/api";
+
+// Extract valid cryptocurrency IDs
+function getCoinIds(portfolio) {
+    if (!portfolio) return [];
+
+    let ids = [];
+
+    if (Array.isArray(portfolio)) {
+        ids = portfolio.map((coin) =>
+            typeof coin === "string"
+                ? coin
+                : coin?.coinId || coin?.id
+        );
+
+    } else if (Array.isArray(portfolio.holdings)) {
+        ids = portfolio.holdings.map(
+            (holding) => holding.coinId
+        );
+
+    } else if (typeof portfolio === "object") {
+        ids = Object.keys(portfolio);
+    }
+
+    return [...new Set(
+        ids.filter(
+            (id) =>
+                typeof id === "string" &&
+                /^[a-z0-9-]+$/.test(id) &&
+                /[a-z]/.test(id)
+        )
+    )].sort();
+}
 
 export default function useCoins(portfolio) {
-	const portfolioCoins = Object.keys(portfolio);
-	const [coins, setCoins] = useState([]);
-	const [loading, setLoading] = useState(true);
-	const [error, setError] = useState(null);
+    const [coins, setCoins] = useState([]);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState(null);
 
-	useEffect(() => {
-		const searchCoins = async () => {
-			setLoading(true);
-			setError(null);
+    const coinIds = getCoinIds(portfolio).join(",");
 
-			if (portfolioCoins.length === 0) {
-				setCoins([]);
-				setLoading(false);
-				return;
-			}
+    useEffect(() => {
+        let active = true;
 
-			try {
-				const coinIds = portfolioCoins.join(",");
-				const res = await fetch(
-					`https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&ids=${coinIds}&order=market_cap_desc&sparkline=false`
-				);
-				if (!res.ok) throw new Error("An error occured");
-				const data = await res.json();
-				setCoins(data);
-			} catch (err) {
-				setError(err.message);
-			} finally {
-				setLoading(false);
-			}
-		};
+        const controller = new AbortController();
 
-		searchCoins();
-	}, [portfolio]);
+        const searchCoins = async () => {
+            setLoading(true);
+            setError(null);
 
-	return { coins, loading, error };
+            // Avoid API requests for empty portfolios
+            if (!coinIds) {
+                setCoins([]);
+                setLoading(false);
+                return;
+            }
+
+            try {
+                // Retrieve market data through the backend
+                const response = await api.get(
+                    "/market/coins",
+                    {
+                        params: {
+                            ids: coinIds,
+                        },
+                        signal: controller.signal,
+                        timeout: 20000,
+                    }
+                );
+
+                if (!Array.isArray(response.data)) {
+                    throw new Error("Invalid market data.");
+                }
+
+                if (active) {
+                    setCoins(response.data);
+                }
+
+            } catch (err) {
+                if (!active || controller.signal.aborted) {
+                    return;
+                }
+
+                setCoins([]);
+
+                if (err.response?.status === 429) {
+                    setError(
+                        "Market data rate limit reached. Please try again later."
+                    );
+                } else {
+                    setError(
+                        err.response?.data?.error ||
+                        err.message ||
+                        "Unable to retrieve cryptocurrency data."
+                    );
+                }
+
+            } finally {
+                if (active) {
+                    setLoading(false);
+                }
+            }
+        };
+
+        searchCoins();
+
+        return () => {
+            active = false;
+            controller.abort();
+        };
+
+    }, [coinIds]);
+
+    return { coins, loading, error };
 }
